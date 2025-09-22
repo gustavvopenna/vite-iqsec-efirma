@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <script src="js/jquery.js"></script>
+    <script src="https://fondeadora.github.io/iqsec-demo-html/Firma2.js"></script>
+    <script src="js/bootstrap.js"></script>
+    <link rel="stylesheet" href="css/bootstrap-theme.css" />
+    <link rel="stylesheet" href="css/bootstrap.css" />
+    <link rel="stylesheet" href="css/Principal.css" />
+  </head>
+
+  <body>
+    <style>
+      #targetInfo {
+        width: 200px;
+        height: 200px;
+      }
+    </style>
+    <script>
+      jQuery(document).ready(function ($) {
+        $("#tabs").tab();
+      });
+    </script>
+    <style>
+      .font-bold {
+        font-weight: bold;
+      }
+    </style>
+    <script>
+      var firma = new fielnet.Firma({
+        subDirectory: "https://fondeadora.github.io/iqsec-demo-html/Scripts2",
+        ajaxAsync: false,
+        controller:
+          "https://piloto-svi.iqsec.com.mx/certifiel_bus/wscfb_reportepki/",
+      });
+
+      var certificado = "";
+      var digestionArchivo = "";
+
+      $(function () {
+        //Par de llaves SAT
+        firma.readCertificate("fileCertificado");
+        firma.readPrivateKey("filePrivada");
+
+        var item = document.getElementById("fileCert");
+        item.setAttribute("accept", ".cer");
+
+        item.onchange = function (e) {
+          var readFile = new FileReader();
+          readFile.onload = function (e) {
+            var dataItems = e.target.result.split("base64,");
+            if (dataItems.length == 2) {
+              certificado = dataItems[1];
+            }
+          };
+          readFile.readAsDataURL(item.files[0]);
+        };
+
+        $("[name='tipoOper']").change(function (e) {
+          var valor = $(this).val();
+          if (valor == "archivo") {
+            $("#archivos").css({
+              display: "block",
+            });
+            $("#cadena").css({
+              display: "none",
+            });
+          } else {
+            $("#archivos").css({
+              display: "none",
+            });
+            $("#cadena").css({
+              display: "block",
+            });
+          }
+        });
+
+        $("[name='tipoOper3']").change(function (e) {
+          var valor = $(this).val();
+          if (valor == "archivo") {
+            $("#verificaArchivo").css({
+              display: "block",
+            });
+            $("#verificaCadena").css({
+              display: "none",
+            });
+          } else {
+            $("#verificaArchivo").css({
+              display: "none",
+            });
+            $("#verificaCadena").css({
+              display: "block",
+            });
+          }
+        });
+
+        $("[name='tipoOper2']").change(function (e) {
+          var valor = $(this).val();
+          if (valor == "archivo") {
+            $("#archivosPfx").css({
+              display: "block",
+            });
+            $("#cadenaPfx").css({
+              display: "none",
+            });
+          } else {
+            $("#archivosPfx").css({
+              display: "none",
+            });
+            $("#cadenaPfx").css({
+              display: "block",
+            });
+          }
+        });
+      });
+
+      //Función para apertura de par de llaves
+      function validateParDeLlaves() {
+        const strPassword = $("#satPass").val();
+        const rfc = $("#satRFC").val();
+        firma.validateKeyPairs(strPassword, rfc, function (data) {
+          if (data.state == 0) {
+            $("#tablePardeLlaves").css({
+              display: "none",
+            });
+            $("#opciones").css({
+              display: "block",
+            });
+          } else {
+            alert(data.description);
+          }
+        });
+      }
+
+      function signText(strId) {
+        var strToSign = $("#" + strId);
+
+        const codificacion = $("[name='tipoCodificacion']:checked").val();
+        const tipoDigestion = $("[name='tipoDigestion']:checked").val();
+
+        const strNom = $("#identificadorNOMPar").val();
+        const strTSA = $("#identificadorTsaPar").val();
+
+        firma.setReferencia("Firma cadena contrato");
+        firma.signPKCS1(
+          strToSign.val(),
+          parseInt(tipoDigestion),
+          parseInt(codificacion),
+          {
+            identificadorNom: strNom || "NA",
+            identificadorTSA: strTSA || "NA",
+          },
+          function (data) {
+            if (data.state == 0) {
+              var modal = $("#modal");
+              var datos =
+                "<p>transferencia: " +
+                data.transferencia +
+                "</p><p> Serie: " +
+                data.serieCertificado +
+                " </p><p>Titular: " +
+                data.titular +
+                "</p><textarea style='border:none; background-color:white; width:100%; height:200px;' disabled>Firma: " +
+                data.sign +
+                "</textarea>";
+              if (data.nom) {
+                datos +=
+                  "<hr /><h1>NOM</h1><p>Indice: " +
+                  data.nom.indice +
+                  "</p><p>Momento:" +
+                  data.nom.momento +
+                  " </p><p>Nombre:" +
+                  data.nom.nombre +
+                  "</p><p>Serie:" +
+                  data.nom.serie +
+                  " </p><p>Vence:" +
+                  data.nom.vence +
+                  " </p><textarea style='border:none; background-color:white; width:100%; height: 400px;' disabled>Sello: " +
+                  data.nom.sello +
+                  "</textarea>";
+              }
+              if (data.tsa) {
+                datos +=
+                  "<hr /><h1>TSA</h1><p>Indice: " +
+                  data.tsa.indice +
+                  "</p><p>Momento:" +
+                  data.tsa.momento +
+                  " </p><p>Nombre:" +
+                  data.tsa.nombre +
+                  "</p><p>Serie:" +
+                  data.tsa.serie +
+                  " </p><textarea style='border:none; background-color:white; width:100%; height: 400px;' disabled>Sello: " +
+                  data.tsa.sello +
+                  "</textarea>";
+              }
+              $("#contenidoModal").html(datos);
+              modal.modal();
+            } else {
+              alert(data.description);
+            }
+          }
+        );
+      }
+
+      function decodeCert() {
+        if (certificado != null) {
+          var selecionado = document.getElementById("chkValidateOCSP").checked;
+          firma.setReferencia("Decodificación certificado");
+          firma.decodeCertificate(certificado, selecionado, function (cert) {
+            if (cert.state == 0) {
+              var hexSerie = cert.titular.serie;
+              var fechaInicio = cert.titular.inicioVigencia;
+              var fechaFin = cert.titular.finVigencia;
+              var subjectNombre = cert.titular.nombre;
+              var subjectCorreo = cert.titular.correo;
+              var subjectOrganizacion = cert.titular.organizacion;
+              var subjectDepartamento = cert.titular.departamento;
+              var subjectEstado = cert.titular.estado;
+              var subjectPais = cert.titular.pais;
+              var subjectRfc = cert.titular.rfc;
+              var subjectCurp = cert.titular.curp;
+
+              var issuerName = cert.emisor.nombre;
+              var issuerCorreo = cert.emisor.correo;
+              var issuerOrganizacion = cert.emisor.organizacion;
+              var issuerDepartamento = cert.emisor.departamento;
+              var issuerEstado = cert.emisor.estado;
+              var issuerPais = cert.emisor.pais;
+              var issuerRfc = cert.emisor.rfc;
+              var issuerCurp = cert.emisor.curp;
+
+              var strTable =
+                "<table class='table table-hover table-stripped'><tr><td>Serie Hexadicimal: " +
+                hexSerie +
+                " </td></tr><tr><td>Fecha inicio: " +
+                fechaInicio +
+                " </td></tr><tr><td>Fecha fin: " +
+                fechaFin +
+                " </td></tr><tr><td>Propietario : " +
+                subjectNombre +
+                " </td></tr><tr><td>Correo: " +
+                subjectCorreo +
+                " </td></tr><tr><td>Organización :" +
+                subjectOrganizacion +
+                " </td></tr><tr><td>Departamento: " +
+                subjectDepartamento +
+                " </td></tr><tr><td>Pais :" +
+                subjectPais +
+                " </td></tr><tr><td>Estado: " +
+                subjectEstado +
+                " </td></tr><tr><td>Rfc: " +
+                subjectRfc +
+                " </td></tr><tr><td>Curp:" +
+                subjectCurp +
+                " </td></tr><tr><td>Emisor : " +
+                issuerName +
+                " </td></tr><tr><td>Correo: " +
+                issuerCorreo +
+                " </td></tr><tr><td>Organización:" +
+                issuerOrganizacion +
+                " </td></tr><tr><td>Departamento:" +
+                issuerDepartamento +
+                " </td></tr><tr><td>Pais: " +
+                issuerPais +
+                " </td></tr><tr><td>Estado: " +
+                issuerEstado +
+                " </td></tr><tr><td>Rfc: " +
+                issuerRfc +
+                " </td></tr><tr><td>CURP: " +
+                issuerCurp +
+                " </td></tr></table>";
+              $("#contenidoModal").html(strTable);
+              $("#modal").modal();
+            } else {
+              alert(cert.description);
+            }
+          });
+        } else {
+          alert("Primero seleccione su certificado");
+        }
+      }
+    </script>
+
+    <script>
+      function firmarDigestionArchivo(strId) {
+        const digestionArchivo = $("#" + strId);
+        if (digestionArchivo) {
+          const strNom = $("#identificadorArchivoNOMPar").val();
+          const strTSA = $("#identificadorArchivoTsaPar").val();
+          const identificadorDocumento = $("#identificadorDocumentoPar").val();
+
+          if (!identificadorDocumento) {
+            alert("Especifique el identificador del documento a firmar");
+            return;
+          }
+          const valor = digestionArchivo.val();
+
+          if (valor) {
+            if (!strTSA || strTSA.toLowerCase() == "na") {
+              alert(
+                "No se capturó o especificó identificador válido para la TSA"
+              );
+              return;
+            }
+
+            const tipoDigestion = $(
+              "[name='tipoDigestionArchivo']:checked"
+            ).val();
+
+            firma.setReferencia("Firma contrato");
+            firma.signFileDigest(
+              fielnet.Digest.Source.USER,
+              valor,
+              fielnet.Format.B64,
+              parseInt(tipoDigestion),
+              { identificadorNom: strNom || "NA", identificadorTSA: strTSA },
+              identificadorDocumento,
+              function (obj) {
+                var strTable = "";
+                if (obj.state == 0) {
+                  var datos =
+                    "<ul><li>Transferencia: " +
+                    obj.transferencia +
+                    "</li><li> Digestión: " +
+                    obj.digest +
+                    "</li><li>Firma:<br /><textarea style='width:100%; border:none; background-color:white;' readonly>" +
+                    obj.sign +
+                    "</textarea></li></ul>";
+                  if (obj.nom) {
+                    datos +=
+                      "<p>Indice: " +
+                      obj.nom.indice +
+                      "</p><p>Momento:" +
+                      obj.nom.momento +
+                      " </p><p>Nombre:" +
+                      obj.nom.nombre +
+                      "</p><p>Serie:" +
+                      obj.nom.serie +
+                      " </p><p>Vence:" +
+                      obj.nom.vence +
+                      " </p><textarea style='border:none; background-color:white; width:100%; height: 400px;' disabled>Sello: " +
+                      obj.nom.sello +
+                      "</textarea>";
+                  }
+                  strTable = datos;
+                } else {
+                  strTable = "Error: " + obj.description;
+                }
+                $("#contenidoModal").html(strTable);
+                $("#modal").modal();
+              }
+            );
+          } else {
+            alert("No se capturó el valor de la digestión a firmar");
+          }
+        }
+      }
+    </script>
+
+    <ul class="nav nav-tabs" id="tabs">
+      <li>
+        <a href="#decodeCert1" data-toggle="tab" class="active"
+          >Decodifica Certificado</a
+        >
+      </li>
+      <li><a href="#firmaSat" data-toggle="tab">Firma Par de llaves</a></li>
+    </ul>
+
+    <div id="my-tab-content" class="tab-content">
+      <div class="tab-pane active" id="decodeCert1">
+        <header>
+          <h1>Decodifica certificado</h1>
+          <table class="table">
+            <tr>
+              <td>Seleccione certificado</td>
+            </tr>
+            <tr>
+              <td>
+                <input type="file" id="fileCert" />
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Validar OCSP
+                <input type="checkbox" id="chkValidateOCSP" />
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <input
+                  type="button"
+                  class="btn btn-primary"
+                  value="Decodificar Certificado"
+                  onclick="decodeCert()"
+                />
+              </td>
+            </tr>
+          </table>
+        </header>
+      </div>
+      <div class="tab-pane" id="firmaSat">
+        <header>
+          <h1>Firma usando par de llaves</h1>
+        </header>
+        <table class="table" id="tablePardeLlaves">
+          <tr>
+            <td class="font-bold">Seleccione su Certificado</td>
+          </tr>
+          <tr>
+            <td>
+              <input type="file" id="fileCertificado" />
+            </td>
+          </tr>
+          <tr>
+            <td class="font-bold">Seleccione su llave privada</td>
+          </tr>
+          <tr>
+            <td>
+              <input type="file" id="filePrivada" />
+            </td>
+          </tr>
+          <tr>
+            <td class="font-bold">Ingrese la frase de acceso</td>
+          </tr>
+          <tr>
+            <td>
+              <input type="password" id="satPass" class="form-control" />
+            </td>
+          </tr>
+          <tr>
+            <td class="font-bold">Ingrese el R.F.C del firmante</td>
+          </tr>
+          <tr>
+            <td>
+              <input type="text" id="satRFC" class="form-control" />
+            </td>
+          </tr>
+
+          <tr class="text-right">
+            <td>
+              <input
+                type="button"
+                value="Acceder"
+                class="btn btn-primary"
+                onclick="validateParDeLlaves()"
+              />
+            </td>
+          </tr>
+        </table>
+        <div id="opciones">
+          <div id="tipoOperacion">
+            <label for="pkcs1">Firma de cadena</label>
+            <input
+              type="radio"
+              name="tipoOper"
+              value="pkcs1"
+              id="pkcs1"
+              checked
+            />
+            <label for="archivo">Firma de archivos</label>
+            <input type="radio" name="tipoOper" value="archivo" id="archivo" />
+          </div>
+          <div id="cadena">
+            <br />
+            <table class="table">
+              <tr>
+                <td class="font-bold">
+                  Identificador NOM:
+                  <input
+                    type="text"
+                    id="identificadorNOMPar"
+                    class="form-control"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td class="font-bold">
+                  Identificador TSA:
+                  <input
+                    type="text"
+                    id="identificadorTsaPar"
+                    class="form-control"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="utf8Cadena">UTF-8</label>
+                  <input
+                    type="radio"
+                    name="tipoCodificacion"
+                    value="2"
+                    id="utf8Cadena"
+                    checked
+                  />
+                  <label for="b64Cadena">Cadena base 64</label>
+                  <input
+                    type="radio"
+                    name="tipoCodificacion"
+                    value="3"
+                    id="b64Cadena"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="sha256">Sha256</label>
+                  <input
+                    type="radio"
+                    name="tipoDigestion"
+                    value="3"
+                    id="sha256"
+                    checked
+                  />
+                  <label for="sha512">Sha512</label>
+                  <input
+                    type="radio"
+                    name="tipoDigestion"
+                    value="4"
+                    id="sha512"
+                  />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="font-bold">Ingrese la cadena a firmar</td>
+              </tr>
+              <tr>
+                <td>
+                  <input type="text" id="strToSign" class="form-control" />
+                </td>
+              </tr>
+              <tr>
+                <td class="text-right">
+                  <input
+                    type="button"
+                    class="btn btn-primary"
+                    onclick="signText('strToSign')"
+                    value="Firmar Cadena"
+                  />
+                </td>
+              </tr>
+            </table>
+          </div>
+          <div id="archivos">
+            <table class="table">
+              <tr>
+                <td class="font-bold">
+                  Identificador NOM:
+                  <input
+                    type="text"
+                    id="identificadorArchivoNOMPar"
+                    class="form-control"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td class="font-bold">
+                  Identificador TSA:
+                  <input
+                    type="text"
+                    id="identificadorArchivoTsaPar"
+                    class="form-control"
+                  />
+                </td>
+              </tr>
+
+              <tr>
+                <td class="font-bold">
+                  Identificador documento:
+                  <input
+                    type="text"
+                    id="identificadorDocumentoPar"
+                    class="form-control"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="sha256">Sha256</label>
+                  <input
+                    type="radio"
+                    name="tipoDigestionArchivo"
+                    value="3"
+                    id="sha256"
+                    checked
+                  />
+                  <label for="sha512">Sha512</label>
+                  <input
+                    type="radio"
+                    name="tipoDigestionArchivo"
+                    value="4"
+                    id="sha512"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td class="font-bold">
+                  <p style="float: left">Firmar digestión archivo:</p>
+                  <input
+                    type="text"
+                    class="form-control"
+                    style="float: left; width: 50%; margin-left: 20px"
+                    id="digestionArchivoPardeLlaves"
+                  />
+                  <input
+                    type="button"
+                    class="btn btn-primary"
+                    value="Firmar"
+                    style="float: left; margin-left: 20px"
+                    onclick="firmarDigestionArchivo('digestionArchivoPardeLlaves')"
+                  />
+                </td>
+              </tr>
+            </table>
+          </div>
+          <div id="showProgress"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="modal">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button
+              type="button"
+              class="close"
+              data-dismiss="modal"
+              aria-label="Close"
+            >
+              <span aria-hidden="true">&times;</span>
+            </button>
+            <h4 class="modal-title"></h4>
+          </div>
+          <div class="modal-body">
+            <div id="contenidoModal"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-default" data-dismiss="modal">
+              Cerrar
+            </button>
+          </div>
+        </div>
+        <!-- /.modal-content -->
+      </div>
+      <!-- /.modal-dialog -->
+    </div>
+    <!-- /.modal -->
+  </body>
+</html>
